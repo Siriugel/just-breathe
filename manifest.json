@@ -1,0 +1,41 @@
+{
+  "name": "Breathe - Meditation Timer",
+  "short_name": "Breathe",
+  "description": "A minimal meditation timer with Material You theming",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1d1b20",
+  "theme_color": "#6750a4",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["health", "lifestyle", "wellness"],
+  "shortcuts": [
+    {
+      "name": "Quick 5 min",
+      "short_name": "5 min",
+      "description": "Start a 5 minute meditation",
+      "url": "./index.html?duration=5",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Quick 10 min",
+      "short_name": "10 min",
+      "description": "Start a 10 minute meditation",
+      "url": "./index.html?duration=10",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

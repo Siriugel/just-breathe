@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breathe × Material You</title>
+  <meta name="theme-color" content="#6750a4" />
+  <meta name="description" content="A minimal meditation timer with Material You theming" />
+  
+  <!-- Apple Touch Icon -->
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json" />
+
+  <link rel="manifest" href="data:application/manifest+json,{
+    %22name%22:%22Breathe%22,
+    %22short_name%22:%22Breathe%22,
+    %22start_url%22:%22.%22,
+    %22display%22:%22standalone%22,
+    %22background_color%22:%22#fff8f8%22,
+    %22theme_color%22:%22#6750a4%22,
+    %22icons%22:[{%22src%22:%22https://picsum.photos/192/192%22,%22sizes%22:%22192x192%22,%22type%22:%22image/png%22}]
+  }" />
+
+  <script type="module">
+    import {
+      themeFromImage,
+      applyTheme,
+      argbFromHex
+    } from "https://esm.sh/@material/material-color-utilities@0.2.7";
+    window.MaterialYou = { themeFromImage, applyTheme, argbFromHex };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --md-sys-color-primary: #6750a4;
+      --md-sys-color-surface: #fff8f8;
+      --md-sys-color-on-surface: #1d1b20;
+      --md-sys-color-surface-container: #f7f2fa;
+      --md-sys-color-on-primary: #ffffff;
+      --md-sys-color-secondary: #625b71;
+      font-family: 'Google Sans', 'Roboto', system-ui, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --md-sys-color-primary: #cfbcff;
+        --md-sys-color-surface: #1d1b20;
+        --md-sys-color-on-surface: #e6e1e5;
+        --md-sys-color-surface-container: #2c2a30;
+        --md-sys-color-on-primary: #381e72;
+      }
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
+
+    .container {
+      text-align: center;
+      padding: 2rem;
+      max-width: 500px;
+      width: 100%;
+    }
+
+    /* Header */
+    .header {
+      position: fixed;
+      top: 1.5rem;
+      right: 1.5rem;
+      z-index: 10;
+    }
+
+    .theme-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface);
+      cursor: pointer;
+      font-size: 1.3rem;
+      transition: all 0.3s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    .theme-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    #themeImagePicker {
+      display: none;
+    }
+
+    /* Title */
+    h1 {
+      font-size: 3rem;
+      font-weight: 300;
+      margin-bottom: 4rem;
+      background: linear-gradient(90deg, var(--md-sys-color-primary), var(--md-sys-color-secondary));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: 0.5rem;
+    }
+
+    /* Timer Display */
+    .timer-display {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      margin: 0 auto 3rem;
+    }
+
+    .progress-ring {
+      transform: rotate(-90deg);
+    }
+
+    .progress-ring-circle {
+      stroke: var(--md-sys-color-surface-container);
+      fill: transparent;
+      stroke-width: 8;
+      transition: stroke-dashoffset 0.3s linear;
+    }
+
+    .progress-ring-progress {
+      stroke: var(--md-sys-color-primary);
+      fill: transparent;
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    .time-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 4rem;
+      font-weight: 300;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.1rem;
+    }
+
+    .phase-text {
+      position: absolute;
+      bottom: 30%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.9rem;
+      opacity: 0.6;
+      text-transform: uppercase;
+      letter-spacing: 0.2rem;
+    }
+
+    /* Duration Presets */
+    .presets {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      background: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface);
+      border: 2px solid transparent;
+      padding: 0.875rem 1.5rem;
+      border-radius: 24px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      min-width: 80px;
+    }
+
+    .preset-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .preset-btn.active {
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      border-color: var(--md-sys-color-primary);
+    }
+
+    /* Control Buttons */
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-top: 2rem;
+    }
+
+    .control-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 1.5rem;
+      transition: all 0.3s;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    }
+
+    .control-btn.primary {
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+    }
+
+    .control-btn.secondary {
+      background: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface);
+    }
+
+    .control-btn:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    }
+
+    .control-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Ambient Sound Toggle */
+    .ambient-toggle {
+      margin-top: 3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      opacity: 0.7;
+      transition: opacity 0.3s;
+    }
+
+    .ambient-toggle:hover {
+      opacity: 1;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 48px;
+      height: 24px;
+      background: var(--md-sys-color-surface-container);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .toggle-switch.active {
+      background: var(--md-sys-color-primary);
+    }
+
+    .toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .toggle-switch.active .toggle-knob {
+      transform: translateX(24px);
+    }
+
+    /* Completion Message */
+    .completion {
+      display: none;
+      animation: fadeIn 0.6s ease-out;
+    }
+
+    .completion.active {
+      display: block;
+    }
+
+    .completion h2 {
+      font-size: 2rem;
+      font-weight: 300;
+      margin-bottom: 1rem;
+      color: var(--md-sys-color-primary);
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Breathing animation */
+    .breathing {
+      animation: breathe 8s ease-in-out infinite;
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Theme Picker -->
+  <div class="header">
+    <input type="file" id="themeImagePicker" accept="image/*" onchange="applyTheme(event)" />
+    <button class="theme-btn" onclick="document.getElementById('themeImagePicker').click()" title="Change theme">
+      🎨
+    </button>
+  </div>
+
+  <div class="container">
+    <h1>BREATHE</h1>
+
+    <!-- Setup View -->
+    <div id="setupView">
+      <div class="presets">
+        <button class="preset-btn active" onclick="selectPreset(5)">5 min</button>
+        <button class="preset-btn" onclick="selectPreset(10)">10 min</button>
+        <button class="preset-btn" onclick="selectPreset(15)">15 min</button>
+        <button class="preset-btn" onclick="selectPreset(20)">20 min</button>
+        <button class="preset-btn" onclick="selectPreset(30)">30 min</button>
+      </div>
+
+      <div class="timer-display">
+        <svg class="progress-ring" width="280" height="280">
+          <circle class="progress-ring-circle" cx="140" cy="140" r="130" />
+        </svg>
+        <div class="time-text" id="setupTime">5:00</div>
+      </div>
+
+      <div class="controls">
+        <button class="control-btn primary" onclick="startSession()" title="Start">
+          ▶
+        </button>
+      </div>
+
+      <div class="ambient-toggle">
+        <span>Ambient sounds</span>
+        <div class="toggle-switch" id="ambientToggle" onclick="toggleAmbient()">
+          <div class="toggle-knob"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Session View -->
+    <div id="sessionView" style="display: none;">
+      <div class="timer-display breathing">
+        <svg class="progress-ring" width="280" height="280">
+          <circle class="progress-ring-circle" cx="140" cy="140" r="130" />
+          <circle class="progress-ring-progress" cx="140" cy="140" r="130" 
+            id="progressCircle"
+            style="stroke-dasharray: 817 817; stroke-dashoffset: 817;" />
+        </svg>
+        <div class="time-text" id="sessionTime">5:00</div>
+        <div class="phase-text" id="phaseText">BREATHE</div>
+      </div>
+
+      <div class="controls">
+        <button class="control-btn secondary" onclick="pauseSession()" id="pauseBtn" title="Pause">
+          ⏸
+        </button>
+        <button class="control-btn secondary" onclick="endSession()" title="Stop">
+          ⏹
+        </button>
+      </div>
+    </div>
+
+    <!-- Completion View -->
+    <div id="completionView" class="completion">
+      <div class="timer-display">
+        <svg class="progress-ring" width="280" height="280">
+          <circle class="progress-ring-circle" cx="140" cy="140" r="130" />
+          <circle class="progress-ring-progress" cx="140" cy="140" r="130" 
+            style="stroke-dasharray: 817 817; stroke-dashoffset: 0;" />
+        </svg>
+        <div class="time-text">✓</div>
+      </div>
+      <h2>Session Complete</h2>
+      <p style="opacity: 0.6; margin-bottom: 2rem;">Well done. Take a moment.</p>
+      <div class="controls">
+        <button class="control-btn primary" onclick="resetSession()">
+          Start New
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Elements -->
+  <audio id="bellSound" preload="auto">
+    <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBgoOEhYaHiImKi4yNjo+QkZKTlJWWl5iZmpucnZ6foKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr/AwcLDxMXGx8jJysvMzc7P0NHS09TV1tfY2drb3N3e3+Dh4uPk5ebn6Onq6+zt7u/w8fLz9PX29/j5+vv8/f7/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w==" type="audio/wav">
+  </audio>
+  <audio id="ambientSound" loop preload="auto">
+    <!-- Simple brown noise generator via data URI -->
+    <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=" type="audio/wav">
+  </audio>
+
+  <script>
+    // State
+    let duration = 5 * 60; // seconds
+    let timeLeft = duration;
+    let totalTime = duration;
+    let isRunning = false;
+    let isPaused = false;
+    let timerInterval = null;
+    let ambientEnabled = false;
+
+    const circumference = 2 * Math.PI * 130; // radius = 130
+
+    // Material You Theming
+    async function applyTheme(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      while (!window.MaterialYou) {
+        await new Promise(r => setTimeout(r, 50));
+      }
+
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = URL.createObjectURL(file);
+
+      img.onload = async () => {
+        try {
+          const theme = await window.MaterialYou.themeFromImage(img);
+          const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          window.MaterialYou.applyTheme(theme, { target: document.body, dark: isDark });
+        } catch (e) {
+          console.error("Theme error:", e);
+        }
+      };
+    }
+
+    // Preset Selection
+    function selectPreset(minutes) {
+      duration = minutes * 60;
+      timeLeft = duration;
+      totalTime = duration;
+      
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      event.target.classList.add('active');
+      
+      updateDisplay();
+    }
+
+    // Ambient Sound
+    function toggleAmbient() {
+      ambientEnabled = !ambientEnabled;
+      document.getElementById('ambientToggle').classList.toggle('active', ambientEnabled);
+    }
+
+    // Format time display
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // Update display
+    function updateDisplay() {
+      const timeText = isRunning ? 'sessionTime' : 'setupTime';
+      document.getElementById(timeText).textContent = formatTime(timeLeft);
+      
+      if (isRunning) {
+        const progress = (totalTime - timeLeft) / totalTime;
+        const offset = circumference * (1 - progress);
+        document.getElementById('progressCircle').style.strokeDashoffset = offset;
+      }
+    }
+
+    // Start session
+    function startSession() {
+      isRunning = true;
+      isPaused = false;
+      totalTime = duration;
+      timeLeft = duration;
+      
+      document.getElementById('setupView').style.display = 'none';
+      document.getElementById('sessionView').style.display = 'block';
+      document.getElementById('completionView').classList.remove('active');
+      
+      if (ambientEnabled) {
+        document.getElementById('ambientSound').play().catch(e => console.log('Ambient play failed:', e));
+      }
+      
+      updateDisplay();
+      
+      timerInterval = setInterval(() => {
+        if (!isPaused) {
+          timeLeft--;
+          updateDisplay();
+          
+          if (timeLeft <= 0) {
+            completeSession();
+          }
+        }
+      }, 1000);
+    }
+
+    // Pause session
+    function pauseSession() {
+      isPaused = !isPaused;
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.textContent = isPaused ? '▶' : '⏸';
+      
+      if (isPaused) {
+        document.getElementById('ambientSound').pause();
+      } else if (ambientEnabled) {
+        document.getElementById('ambientSound').play().catch(e => console.log('Ambient play failed:', e));
+      }
+    }
+
+    // End session
+    function endSession() {
+      clearInterval(timerInterval);
+      isRunning = false;
+      isPaused = false;
+      timeLeft = duration;
+      
+      document.getElementById('ambientSound').pause();
+      document.getElementById('ambientSound').currentTime = 0;
+      
+      document.getElementById('sessionView').style.display = 'none';
+      document.getElementById('setupView').style.display = 'block';
+      
+      updateDisplay();
+    }
+
+    // Complete session
+    function completeSession() {
+      clearInterval(timerInterval);
+      isRunning = false;
+      
+      document.getElementById('ambientSound').pause();
+      document.getElementById('ambientSound').currentTime = 0;
+      
+      // Play completion bell
+      document.getElementById('bellSound').play().catch(e => console.log('Bell play failed:', e));
+      
+      document.getElementById('sessionView').style.display = 'none';
+      document.getElementById('completionView').classList.add('active');
+    }
+
+    // Reset after completion
+    function resetSession() {
+      timeLeft = duration;
+      document.getElementById('completionView').classList.remove('active');
+      document.getElementById('setupView').style.display = 'block';
+      updateDisplay();
+    }
+
+    // Listen for system theme changes
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      location.reload();
+    });
+
+    // Initialize
+    updateDisplay();
+  </script>
+  <script>
+  // Register Service Worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(registration => {
+          console.log('✅ Service Worker registered:', registration.scope);
+          
+          // Check for updates
+          registration.addEventListener('updatefound', () => {
+            const newWorker = registration.installing;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                // New version available - could show update prompt here
+                console.log('🆕 New version available!');
+              }
+            });
+          });
+        })
+        .catch(err => console.log('❌ Service Worker registration failed:', err));
+    });
+  }
+
+  // Handle URL parameters for shortcuts
+  window.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const duration = params.get('duration');
+    if (duration) {
+      selectPreset(parseInt(duration));
+    }
+  });
+</script>
+</body>
+</html>
